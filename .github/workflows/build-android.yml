@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -31,10 +33,23 @@ jobs:
         with:
           gradle-version: '8.1.1'
 
+      - name: Inspect CMakeLists.txt around line 467
+        run: |
+          TARGET_DIR="r10dev.net OPENGL-ITJA/android"
+          ls -la "$TARGET_DIR"
+          find "$TARGET_DIR" -maxdepth 4 -name "CMakeLists.txt" -exec sh -c '
+            echo "=== $1 ==="
+            nl -ba "$1" | sed -n "458,476p"
+          ' _ {} \;
+
       - name: Build with Gradle
         working-directory: r10dev.net OPENGL-ITJA/android
         run: |
-          gradle assembleDebug --stacktrace
+          if [ -x ./gradlew ]; then
+            ./gradlew assembleDebug --console=plain --stacktrace
+          else
+            gradle assembleDebug --console=plain --stacktrace
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
