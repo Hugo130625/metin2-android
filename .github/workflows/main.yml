@@ -1,10 +1,16 @@
 name: Build m2dev Server (2.1)
+
 on:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
+
     steps:
       - name: Checkout metin2-android
         uses: actions/checkout@v4
@@ -12,7 +18,9 @@ jobs:
           path: metin2-android
 
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y build-essential cmake git mariadb-server python3
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake git mariadb-server python3
 
       - name: Checkout pinned server source
         run: |
@@ -25,25 +33,53 @@ jobs:
           git apply "$GITHUB_WORKSPACE/metin2-android/server/m2dev-server-src-linux.patch"
           git status
 
-      - name: Patch strlcpy in OXEvent.cpp
+      - name: Create strlcpy compatibility header
         run: |
-          cd ~/m2dev-server-src
-          python3 - <<'EOF'
-          from pathlib import Path
-          p = Path("src/game/OXEvent.cpp")
-          if p.exists():
-              text = p.read_text(encoding="utf-8", errors="ignore")
-              if "strlcpy(" in text and "#include <cstring>" not in text:
-                  text = "#include <cstring>\n" + text
-              text = text.replace("strlcpy(", "strncpy(")
-              p.write_text(text, encoding="utf-8")
+          cat > ~/m2dev-server-src/build_strlcpy_compat.h <<'EOF'
+          #pragma once
+          #include <algorithm>
+          #include <cstddef>
+          #include <cstring>
+
+          #ifndef __APPLE__
+          #ifndef __FreeBSD__
+          static inline std::size_t m2_safe_strlcpy(char* dst, const char* src, std::size_t capacity) {
+              if (!src) {
+                  if (dst && capacity > 0) {
+                      dst[0] = '\0';
+                  }
+                  return 0;
+              }
+              std::size_t src_len = std::strlen(src);
+              if (dst && capacity > 0) {
+                  std::size_t count = std::min(capacity - 1, src_len);
+                  if (count > 0) {
+                      std::memcpy(dst, src, count);
+                  }
+                  dst[count] = '\0';
+              }
+              return src_len;
+          }
+
+          #define strlcpy(dst, src, size) m2_safe_strlcpy((dst), (src), (size))
+          #endif
+          #endif
           EOF
 
-
-      - name: Build Release binaries
+      - name: Configure and build Release binaries
         run: |
           cd ~/m2dev-server-src
           mkdir -p build && cd build
-          cmake .. -DCMAKE_BUILD_TYPE=Release
-          cmake --build . -j1
+          cmake .. -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS="-include ${PWD}/../build_strlcpy_compat.h" \
+            -DCMAKE_CXX_FLAGS="-include ${PWD}/../build_strlcpy_compat.h"
+          cmake --build . -j"$(nproc)"
           ls -la bin
+
+      - name: Upload server binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: m2dev-linux-binaries
+          path: ~/m2dev-server-src/build/bin/*
+          retention-days: 7
+          if-no-files-found: warn
