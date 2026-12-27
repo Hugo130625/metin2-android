@@ -16,7 +16,7 @@ jobs:
 
       - name: Checkout pinned server source
         run: |
-          git clone https://github.com/dtstr4ught/m2dev-server-src ~/m2dev-server-src
+          git clone https://github.com/d1str4ught/m2dev-server-src ~/m2dev-server-src
           cd ~/m2dev-server-src && git checkout 66068c1
 
       - name: Apply Linux patch
@@ -32,7 +32,7 @@ jobs:
           from pathlib import Path
           for p in Path(".").rglob("AsyncSQL.cpp"):
               text = p.read_text(encoding="utf-8", errors="ignore")
-              if "strlcpy(" in text:
+              if "strlcpy" in text:
                   helper = (
                       '#include <cstdio>\n'
                       'static size_t m2_strlcpy(char* dst, const char* src, size_t size) {\n'
