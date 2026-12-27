@@ -1,0 +1,34 @@
+name: Build m2dev Server (2.1)
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout metin2-android
+        uses: actions/checkout@v4
+        with:
+          path: metin2-android
+
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y build-essential cmake git mariadb-server python3
+
+      - name: Checkout pinned server source
+        run: |
+          git clone https://github.com/d1str4ught/m2dev-server-src ~/m2dev-server-src
+          cd ~/m2dev-server-src && git checkout 66068c1
+
+      - name: Apply Linux patch
+        run: |
+          cd ~/m2dev-server-src
+          git apply "$GITHUB_WORKSPACE/metin2-android/server/m2dev-server-src-linux.patch"
+          git status
+
+      - name: Build Release binaries
+        run: |
+          cd ~/m2dev-server-src
+          mkdir -p build && cd build
+          cmake .. -DCMAKE_BUILD_TYPE=Release
+          cmake --build . -j"$(nproc)"
+          ls -la bin
