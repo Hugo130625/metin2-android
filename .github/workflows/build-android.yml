@@ -46,7 +46,7 @@ jobs:
         working-directory: r10dev.net OPENGL-ITJA/android
         run: |
           if [ -x ./gradlew ]; then
-            ./gradlew assembleDebug --console=plain --stacktrace
+            ./gradlew assembleDebug --console=plain --stacktrace -Pandroid.injected.abi=arm64-v8a
           else
             gradle assembleDebug --console=plain --stacktrace
           fi
