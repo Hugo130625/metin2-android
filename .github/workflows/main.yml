@@ -30,7 +30,7 @@ jobs:
           cd ~/m2dev-server-src
           python3 - <<'EOF'
           from pathlib import Path
-          for p in Path(".").rglob("AsyncSQL.cpp"):
+          for p in Path(".").rglob("*.cpp"):
               text = p.read_text(encoding="utf-8", errors="ignore")
               if "strlcpy" in text:
                   helper = (
