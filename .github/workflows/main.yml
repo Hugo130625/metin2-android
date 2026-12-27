@@ -16,7 +16,7 @@ jobs:
 
       - name: Checkout pinned server source
         run: |
-          git clone https://github.com/d1str4ught/m2dev-server-src ~/m2dev-server-src
+          git clone https://github.com/dtstr4ught/m2dev-server-src ~/m2dev-server-src
           cd ~/m2dev-server-src && git checkout 66068c1
 
       - name: Apply Linux patch
@@ -24,6 +24,27 @@ jobs:
           cd ~/m2dev-server-src
           git apply "$GITHUB_WORKSPACE/metin2-android/server/m2dev-server-src-linux.patch"
           git status
+
+      - name: Fix strlcpy for Linux build
+        run: |
+          cd ~/m2dev-server-src
+          python3 - <<'EOF'
+          from pathlib import Path
+          for p in Path(".").rglob("AsyncSQL.cpp"):
+              text = p.read_text(encoding="utf-8", errors="ignore")
+              if "strlcpy(" in text:
+                  helper = (
+                      '#include <cstdio>\n'
+                      'static size_t m2_strlcpy(char* dst, const char* src, size_t size) {\n'
+                      '    if (!size) return 0;\n'
+                      '    int n = std::snprintf(dst, size, "%s", src ? src : "");\n'
+                      '    return n < 0 ? 0 : static_cast<size_t>(n);\n'
+                      '}\n'
+                  )
+                  text = helper + text.replace("strlcpy(", "m2_strlcpy(")
+                  p.write_text(text, encoding="utf-8")
+                  print("Patched:", p)
+          EOF
 
       - name: Build Release binaries
         run: |
