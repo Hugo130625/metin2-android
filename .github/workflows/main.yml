@@ -25,26 +25,20 @@ jobs:
           git apply "$GITHUB_WORKSPACE/metin2-android/server/m2dev-server-src-linux.patch"
           git status
 
-      - name: Fix strlcpy for Linux build
+      - name: Patch strlcpy in OXEvent.cpp
         run: |
           cd ~/m2dev-server-src
           python3 - <<'EOF'
           from pathlib import Path
-          for p in Path(".").rglob("*.cpp"):
+          p = Path("src/game/OXEvent.cpp")
+          if p.exists():
               text = p.read_text(encoding="utf-8", errors="ignore")
-              if "strlcpy" in text:
-                  helper = (
-                      '#include <cstdio>\n'
-                      'static size_t m2_strlcpy(char* dst, const char* src, size_t size) {\n'
-                      '    if (!size) return 0;\n'
-                      '    int n = std::snprintf(dst, size, "%s", src ? src : "");\n'
-                      '    return n < 0 ? 0 : static_cast<size_t>(n);\n'
-                      '}\n'
-                  )
-                  text = helper + text.replace("strlcpy(", "m2_strlcpy(")
-                  p.write_text(text, encoding="utf-8")
-                  print("Patched:", p)
+              if "strlcpy(" in text and "#include <cstring>" not in text:
+                  text = "#include <cstring>\n" + text
+              text = text.replace("strlcpy(", "strncpy(")
+              p.write_text(text, encoding="utf-8")
           EOF
+
 
       - name: Build Release binaries
         run: |
